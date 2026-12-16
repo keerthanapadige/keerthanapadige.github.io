@@ -211,7 +211,7 @@ function trend(id,list,names) {
   const series=names.map(name=>periods.map((_,i)=>list.reduce((a,row)=>a+(row[0]===state.from+i&&row[1]===careNames().indexOf(name)?row[6]:0),0)));
   const max=Math.max(1,...series.flat());
   plot(id,(ctx,w,h)=>{
-    const left=47,right=w-13,base=h-20,top=18;
+    const left=Math.ceil(ctx.measureText(short.format(max)).width)+10,right=w-13,base=h-20,top=18;
     const xx=i=>left+(right-left)*i/Math.max(1,periods.length-1);
     const yy=n=>base-(base-top)*n/max;
     ctx.textAlign='right';
