@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Explore monthly waiting-list snapshots for inpatient, outpatient, and day-case care in Ireland from 2018 to 2021.">
+<title>Healthcare Waitlist Analysis | Keerthana Padige</title>
+<style>
+:root { color-scheme: light; --bg:#f9faf9; --ink:#202d33; --muted:#4d6268; --rule:#d7e1e0; --accent:#176660; }
+* { box-sizing:border-box; }
+body { margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,sans-serif; }
+.wrap { width:min(1080px,calc(100% - 44px));margin-inline:auto; }
+header { border-bottom:1px solid var(--rule); }
+nav { display:flex;align-items:center;justify-content:space-between;min-height:58px;gap:16px;font-size:.9rem; }
+a { color:var(--accent);text-underline-offset:.18em; }
+:focus-visible { outline:2px solid var(--accent);outline-offset:3px; }
+main { padding-block:32px 45px; }
+h1,h2,p,dl,dd { margin:0; }
+h1 { font-size:clamp(1.9rem,5vw,2.85rem);line-height:1.14;letter-spacing:-.035em; }
+h2 { font-size:1.07rem; }
+.intro,.note { color:var(--muted); }
+.intro { margin-top:8px; }
+.filters { display:flex;flex-wrap:wrap;align-items:end;gap:9px 13px;margin:21px 0 14px; }
+label { display:grid;gap:3px;font-size:.82rem;color:var(--muted); }
+select,button { min-height:39px;padding:5px 10px;border:1px solid #8ba5a2;border-radius:4px;background:white;color:var(--ink);font:inherit;font-size:.88rem; }
+button { cursor:pointer; }
+button:hover { background:#eef6f4; }
+.metrics { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px; }
+.metrics div,.panel { border:1px solid var(--rule);background:white;padding:12px 14px;border-radius:5px; }
+.metrics div { border-top:2px solid var(--accent); }
+dt,.note { font-size:.83rem;color:var(--muted); }
+dd { font-size:clamp(1.16rem,3.5vw,1.8rem);font-weight:680;font-variant-numeric:tabular-nums;overflow-wrap:anywhere; }
+.panel { margin-top:13px; }
+.columns { display:grid;grid-template-columns:1fr 1fr;gap:13px; }
+canvas { display:block;width:100%;height:200px;margin-top:8px; }
+details { margin-top:7px;font-size:.83rem; }
+summary { color:var(--accent);cursor:pointer; }
+table { border-collapse:collapse;width:100%; }
+td,th { padding:3px 8px;text-align:left;border-bottom:1px solid var(--rule); }
+.bars { margin:7px 0 0;padding:0;list-style:none; }
+.bars li { display:grid;grid-template-columns:88px minmax(10px,1fr) 64px;gap:8px;align-items:center;min-height:24px;font-size:.83rem; }
+.track { height:8px;background:#eaf0ef; }
+.track span { display:block;height:100%;background:var(--accent); }
+.value { text-align:right;font-variant-numeric:tabular-nums; }
+.note { margin-top:12px; }
+@media (max-width:620px) { .wrap { width:calc(100% - 28px); } .columns { grid-template-columns:1fr;gap:0; } .metrics div,.panel { padding-inline:9px; } }
+</style>
+</head>
+<body>
+<header><nav class="wrap" aria-label="Project links"><a href="./#healthcare">Keerthana Padige</a><a href="https://www.ntpf.ie/waiting-list-data/open-data/">NTPF Open Data</a></nav></header>
+<main class="wrap">
+<h1>Healthcare Waitlist Analysis</h1>
+<p class="intro">Monthly waiting-list snapshots for inpatient, outpatient, and day-case care in Ireland, January 2018 to March 2021.</p>
+<div class="filters">
+<label>Snapshot month <select id="month"></select></label>
+<label>Care type <select id="care"><option value="">All care types</option><option>Outpatient</option><option>Day Case</option><option>Inpatient</option></select></label>
+<button id="reset" type="button">Reset filters</button>
+</div>
+<noscript><p>Enable JavaScript to use the dashboard.</p></noscript>
+<dl class="metrics" aria-live="polite">
+<div><dt id="current-label">Selected snapshot</dt><dd id="current">—</dd></div>
+<div><dt id="previous-label">Same month last year</dt><dd id="previous">—</dd></div>
+<div><dt>Year-over-year change</dt><dd id="change">—</dd></div>
+</dl>
+<section class="panel">
+<h2>Monthly waitlist trend</h2>
+<canvas id="trend" role="img" aria-label="Waitlist counts by month"></canvas>
+<details><summary>View monthly values</summary><table><thead><tr><th scope="col">Month</th><th scope="col">Waitlist count</th></tr></thead><tbody id="trend-rows"></tbody></table></details>
+</section>
+<div class="columns">
+<section class="panel"><h2>Waiting by care type</h2><p class="note">All care types in the selected month.</p><ul id="care-bars" class="bars"></ul></section>
+<section class="panel"><h2>Waiting by time band</h2><ul id="band-bars" class="bars"></ul></section>
+</div>
+<p class="note">Counts represent a single monthly snapshot. The trend shows the selected care type through the selected month. Earlier months without a previous-year snapshot show a dash.</p>
+<p class="note">Web version of a Power BI project. Data comes from the workbook’s aggregate NTPF waiting-list extracts. Official NTPF totals were cross-checked for March 2020 and March 2021.</p>
+</main>
+<script>
+const data = [{"month":"2018-01","care":"Day Case","total":57267,"bands":[20279,12828,9027,6407,3565,2461,2700,0]},{"month":"2018-01","care":"Inpatient","total":22937,"bands":[6871,5053,3543,2494,1517,1211,2248,0]},{"month":"2018-01","care":"Outpatient","total":502482,"bands":[148008,90382,69865,53834,36249,30752,73392,0]},{"month":"2018-02","care":"Day Case","total":56180,"bands":[19549,13587,8594,5961,3343,2317,2829,0]},{"month":"2018-02","care":"Inpatient","total":22859,"bands":[6750,5163,3464,2545,1582,1168,2187,0]},{"month":"2018-02","care":"Outpatient","total":500800,"bands":[150976,91638,63777,52683,37093,30006,74627,0]},{"month":"2018-03","care":"Day Case","total":57095,"bands":[20024,13711,8814,5941,3324,2168,3113,0]},{"month":"2018-03","care":"Inpatient","total":22963,"bands":[6541,4999,3665,2576,1682,1116,2384,0]},{"month":"2018-03","care":"Outpatient","total":504111,"bands":[153796,88291,64068,52527,39349,28533,77547,0]},{"month":"2018-04","care":"Day Case","total":56731,"bands":[20661,12654,9019,5828,3397,1874,3298,0]},{"month":"2018-04","care":"Inpatient","total":22683,"bands":[6813,4563,3672,2441,1703,1050,2441,0]},{"month":"2018-04","care":"Outpatient","total":507507,"bands":[161920,83031,64340,52556,40522,25881,79257,0]},{"month":"2018-05","care":"Day Case","total":55795,"bands":[20348,12549,9223,5365,3108,1819,3383,0]},{"month":"2018-05","care":"Inpatient","total":22801,"bands":[7050,4487,3620,2360,1572,1166,2546,0]},{"month":"2018-05","care":"Outpatient","total":511904,"bands":[162328,86027,65977,50185,39917,27823,79647,0]},{"month":"2018-06","care":"Day Case","total":55617,"bands":[21101,12412,8756,5156,3148,1777,3267,0]},{"month":"2018-06","care":"Inpatient","total":22397,"bands":[7252,4301,3279,2334,1559,1132,2540,0]},{"month":"2018-06","care":"Outpatient","total":511415,"bands":[167327,86122,61411,48346,38951,28561,80697,0]},{"month":"2018-07","care":"Day Case","total":54244,"bands":[20773,12450,7928,4908,2975,1909,3301,0]},{"month":"2018-07","care":"Inpatient","total":21912,"bands":[7155,4496,2945,2174,1467,1140,2535,0]},{"month":"2018-07","care":"Outpatient","total":511675,"bands":[166960,91769,56415,47681,38494,30024,80332,0]},{"month":"2018-08","care":"Day Case","total":52911,"bands":[20242,12138,7685,4830,2753,1807,3456,0]},{"month":"2018-08","care":"Inpatient","total":21278,"bands":[6529,4629,2853,2155,1339,1083,2690,0]},{"month":"2018-08","care":"Outpatient","total":514585,"bands":[161498,96351,60171,48353,36293,29322,82597,0]},{"month":"2018-09","care":"Day Case","total":51725,"bands":[20281,11846,7335,4386,2698,1797,3382,0]},{"month":"2018-09","care":"Inpatient","total":20993,"bands":[6744,4695,2656,1950,1337,1042,2569,0]},{"month":"2018-09","care":"Outpatient","total":515547,"bands":[159338,98977,61315,46151,35727,29257,84782,0]},{"month":"2018-10","care":"Day Case","total":51287,"bands":[21191,11906,7045,3892,2544,1689,3020,0]},{"month":"2018-10","care":"Inpatient","total":20714,"bands":[7007,4556,2744,1701,1197,904,2605,0]},{"month":"2018-10","care":"Outpatient","total":516363,"bands":[159747,96481,64863,43840,35413,29386,86633,0]},{"month":"2018-11","care":"Day Case","total":50760,"bands":[22034,11529,6534,3726,2555,1491,2891,0]},{"month":"2018-11","care":"Inpatient","total":20229,"bands":[7325,4198,2658,1617,1112,797,2522,0]},{"month":"2018-11","care":"Outpatient","total":515360,"bands":[164208,90587,64268,44346,35431,28159,88361,0]},{"month":"2018-12","care":"Day Case","total":50324,"bands":[22464,11898,6394,3437,2221,1250,2660,0]},{"month":"2018-12","care":"Inpatient","total":19880,"bands":[7509,4307,2722,1412,943,726,2261,0]},{"month":"2018-12","care":"Outpatient","total":516162,"bands":[162398,90833,66459,43532,35383,27607,89950,0]},{"month":"2019-01","care":"Day Case","total":51087,"bands":[20860,13007,7138,3798,2113,1321,2850,0]},{"month":"2019-01","care":"Inpatient","total":20940,"bands":[7089,4920,3045,1673,1018,766,2429,0]},{"month":"2019-01","care":"Outpatient","total":523225,"bands":[151663,94400,68405,50344,33819,28351,96243,0]},{"month":"2019-02","care":"Day Case","total":50345,"bands":[19700,13489,6969,3761,2160,1482,2784,0]},{"month":"2019-02","care":"Inpatient","total":20860,"bands":[6689,5113,2985,1777,1049,766,2481,0]},{"month":"2019-02","care":"Outpatient","total":541899,"bands":[159024,99545,66754,51932,35400,29811,99433,0]},{"month":"2019-03","care":"Day Case","total":49367,"bands":[19327,12890,6923,3851,2137,1431,2808,0]},{"month":"2019-03","care":"Inpatient","total":20852,"bands":[6808,4788,2966,1955,1086,746,2503,0]},{"month":"2019-03","care":"Outpatient","total":546630,"bands":[164286,94996,66879,54070,35404,29271,101724,0]},{"month":"2019-04","care":"Day Case","total":49655,"bands":[20581,11422,7221,4017,2268,1312,2834,0]},{"month":"2019-04","care":"Inpatient","total":20640,"bands":[7290,4208,2915,1957,1119,672,2479,0]},{"month":"2019-04","care":"Outpatient","total":551965,"bands":[171205,87866,68743,54572,38113,27493,103973,0]},{"month":"2019-05","care":"Day Case","total":48156,"bands":[20729,10624,7142,3451,2178,1298,2734,0]},{"month":"2019-05","care":"Inpatient","total":20609,"bands":[7495,4132,2983,1785,1162,678,2374,0]},{"month":"2019-05","care":"Outpatient","total":556411,"bands":[171363,90261,69835,51644,39235,27928,106145,0]},{"month":"2019-06","care":"Day Case","total":49168,"bands":[21044,11107,7162,3542,2287,1214,2812,0]},{"month":"2019-06","care":"Inpatient","total":20503,"bands":[7355,4264,2803,1852,1196,689,2344,0]},{"month":"2019-06","care":"Outpatient","total":560251,"bands":[170971,95670,68060,51548,41169,27603,105230,0]},{"month":"2019-07","care":"Day Case","total":48395,"bands":[20727,11073,6425,3800,2293,1307,2770,0]},{"month":"2019-07","care":"Inpatient","total":20412,"bands":[7402,4289,2546,1906,1234,758,2277,0]},{"month":"2019-07","care":"Outpatient","total":564829,"bands":[170464,101849,63818,53178,41699,29576,104245,0]},{"month":"2019-08","care":"Day Case","total":47984,"bands":[20499,11169,6160,4060,1954,1392,2750,0]},{"month":"2019-08","care":"Inpatient","total":20406,"bands":[7159,4522,2480,1972,1220,818,2235,0]},{"month":"2019-08","care":"Outpatient","total":569498,"bands":[164814,104383,67178,55375,40027,30935,106786,0]},{"month":"2019-09","care":"Day Case","total":47314,"bands":[20619,10928,5832,3866,2014,1414,2641,0]},{"month":"2019-09","care":"Inpatient","total":20671,"bands":[7391,4479,2661,1858,1226,856,2200,0]},{"month":"2019-09","care":"Outpatient","total":568769,"bands":[164147,102340,70684,53091,39832,32257,106418,0]},{"month":"2019-10","care":"Day Case","total":46771,"bands":[21110,10642,5530,3406,2120,1326,2637,0]},{"month":"2019-10","care":"Inpatient","total":20740,"bands":[7640,4536,2661,1724,1197,886,2096,0]},{"month":"2019-10","care":"Outpatient","total":567221,"bands":[164038,100367,74234,50262,39634,32226,106460,0]},{"month":"2019-11","care":"Day Case","total":46010,"bands":[22003,9811,5397,3075,2111,1059,2554,0]},{"month":"2019-11","care":"Inpatient","total":20584,"bands":[8082,4143,2663,1655,1214,804,2023,0]},{"month":"2019-11","care":"Outpatient","total":563410,"bands":[168532,95056,73717,49879,40276,30448,105502,0]},{"month":"2019-12","care":"Day Case","total":46339,"bands":[22832,10040,5234,2863,1927,982,2461,0]},{"month":"2019-12","care":"Inpatient","total":20224,"bands":[8136,4278,2491,1572,1078,711,1958,0]},{"month":"2019-12","care":"Outpatient","total":553434,"bands":[165095,94603,72169,49669,39070,29903,102924,1]},{"month":"2020-01","care":"Day Case","total":46687,"bands":[21107,10960,5548,3326,1888,1178,2680,0]},{"month":"2020-01","care":"Inpatient","total":20616,"bands":[7351,4759,2763,1779,1099,732,2133,0]},{"month":"2020-01","care":"Outpatient","total":556770,"bands":[155906,97487,74285,55836,36296,29920,107040,0]},{"month":"2020-02","care":"Day Case","total":46142,"bands":[20583,11108,5279,3476,1859,1189,2648,0]},{"month":"2020-02","care":"Inpatient","total":20563,"bands":[7126,5011,2622,1825,1075,770,2134,0]},{"month":"2020-02","care":"Outpatient","total":558554,"bands":[158173,100174,70468,56537,36944,30358,105900,0]},{"month":"2020-03","care":"Day Case","total":54848,"bands":[25099,13493,6191,3836,2086,1334,2809,0]},{"month":"2020-03","care":"Inpatient","total":22900,"bands":[7787,5615,3161,1983,1231,827,2296,0]},{"month":"2020-03","care":"Outpatient","total":562693,"bands":[155358,99108,72111,58097,39608,30225,108186,0]},{"month":"2020-04","care":"Day Case","total":61974,"bands":[24070,17369,8386,4587,2713,1556,3293,0]},{"month":"2020-04","care":"Inpatient","total":24369,"bands":[6722,6281,3973,2416,1488,938,2551,0]},{"month":"2020-04","care":"Outpatient","total":567329,"bands":[131282,102641,77245,62050,46378,30642,117090,1]},{"month":"2020-05","care":"Day Case","total":62283,"bands":[16230,21839,10512,4969,3245,1780,3708,0]},{"month":"2020-05","care":"Inpatient","total":24663,"bands":[4502,7206,4815,2506,1728,1086,2820,0]},{"month":"2020-05","care":"Outpatient","total":575863,"bands":[103516,116618,84854,62905,49498,33239,125233,0]},{"month":"2020-06","care":"Day Case","total":60120,"bands":[10425,22363,12155,5629,3493,2017,4038,0]},{"month":"2020-06","care":"Inpatient","total":24103,"bands":[3065,6952,5142,2931,1776,1202,3035,0]},{"month":"2020-06","care":"Outpatient","total":584399,"bands":[91937,120413,86150,66187,51983,36595,131134,0]},{"month":"2020-07","care":"Day Case","total":57127,"bands":[13630,15017,11907,6307,3581,2315,4370,0]},{"month":"2020-07","care":"Inpatient","total":23156,"bands":[4205,4726,4697,3197,1888,1259,3184,0]},{"month":"2020-07","care":"Outpatient","total":601362,"bands":[118741,95148,84497,69531,54403,41882,137160,0]},{"month":"2020-08","care":"Day Case","total":55305,"bands":[15853,8904,12815,6988,3613,2532,4600,0]},{"month":"2020-08","care":"Inpatient","total":22315,"bands":[4936,2734,4671,3475,1859,1345,3295,0]},{"month":"2020-08","care":"Outpatient","total":610996,"bands":[132963,70531,90044,74356,54154,44317,144631,0]},{"month":"2020-09","care":"Day Case","total":53985,"bands":[17673,5894,12127,7245,3775,2560,4711,0]},{"month":"2020-09","care":"Inpatient","total":21917,"bands":[5858,1822,4246,3286,1988,1304,3413,0]},{"month":"2020-09","care":"Outpatient","total":612083,"bands":[140683,59948,88640,72853,55301,45161,149497,0]},{"month":"2020-10","care":"Day Case","total":53029,"bands":[19003,7454,8668,6520,3875,2527,4982,0]},{"month":"2020-10","care":"Inpatient","total":21831,"bands":[6374,2551,2990,2939,2076,1385,3516,0]},{"month":"2020-10","care":"Outpatient","total":612817,"bands":[143284,75002,70717,68714,55554,45674,153872,0]},{"month":"2020-11","care":"Day Case","total":51800,"bands":[19956,8554,4815,6780,4141,2439,5115,0]},{"month":"2020-11","care":"Inpatient","total":21043,"bands":[6674,2901,1698,2887,2139,1230,3514,0]},{"month":"2020-11","care":"Outpatient","total":612576,"bands":[149567,81113,53561,70733,56903,43744,156955,0]},{"month":"2020-12","care":"Day Case","total":51355,"bands":[20988,9187,3086,6462,3986,2462,5184,0]},{"month":"2020-12","care":"Inpatient","total":21120,"bands":[6819,3558,1168,2646,2143,1279,3507,0]},{"month":"2020-12","care":"Outpatient","total":606230,"bands":[151297,84732,46015,68192,55731,43101,157162,0]},{"month":"2021-01","care":"Day Case","total":58691,"bands":[22459,12568,5021,5395,4343,2964,5941,0]},{"month":"2021-01","care":"Inpatient","total":22765,"bands":[6654,4483,1863,2200,2136,1519,3910,0]},{"month":"2021-01","care":"Outpatient","total":622963,"bands":[140711,95109,58278,57305,54632,45945,170983,0]},{"month":"2021-02","care":"Day Case","total":58378,"bands":[19671,14433,5959,3559,5051,3253,6452,0]},{"month":"2021-02","care":"Inpatient","total":22558,"bands":[5850,4989,2233,1410,2258,1734,4084,0]},{"month":"2021-02","care":"Outpatient","total":626895,"bands":[132989,103711,66833,42645,58138,48211,174368,0]},{"month":"2021-03","care":"Day Case","total":57631,"bands":[16993,15729,6750,2586,5222,3402,6949,0]},{"month":"2021-03","care":"Inpatient","total":22342,"bands":[5169,5140,2771,964,2187,1754,4357,0]},{"month":"2021-03","care":"Outpatient","total":628756,"bands":[129933,106970,71942,36061,57901,47885,178064,0]}];
+const months = [...new Set(data.map(row => row.month))].sort();
+const monthFilter = document.querySelector('#month');
+const careFilter = document.querySelector('#care');
+const number = new Intl.NumberFormat('en-US');
+const date = new Intl.DateTimeFormat('en-US',{month:'short',year:'numeric',timeZone:'UTC'});
+const pct = new Intl.NumberFormat('en-US',{style:'percent',maximumFractionDigits:1,signDisplay:'exceptZero'});
+const labelMonth = value => date.format(new Date(value + '-01T00:00:00Z'));
+const sum = rows => rows.reduce((total,row) => total + row.total,0);
+for (const value of [...months].reverse()) monthFilter.add(new Option(labelMonth(value),value));
+
+function bars(id, rows) {
+  const list = document.getElementById(id);
+  list.replaceChildren();
+  const max = Math.max(1,...rows.map(([,value]) => value));
+  for (const [label,value] of rows) {
+    const item = document.createElement('li');
+    const name = document.createElement('span');
+    name.textContent = label;
+    const track = document.createElement('span');
+    track.className = 'track';
+    track.setAttribute('aria-hidden','true');
+    const bar = document.createElement('span');
+    bar.style.width = (value / max * 100) + '%';
+    track.append(bar);
+    const amount = document.createElement('span');
+    amount.className = 'value';
+    amount.textContent = number.format(value);
+    item.append(name,track,amount);
+    list.append(item);
+  }
+}
+
+let trendPoints = [];
+function drawTrend() {
+  const canvas = document.querySelector('#trend');
+  const width = canvas.clientWidth;
+  const height = canvas.clientHeight;
+  const scale = window.devicePixelRatio || 1;
+  canvas.width = width * scale;
+  canvas.height = height * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale,scale);
+  const max = Math.max(1,...trendPoints.map(([,value]) => value));
+  const step = 10 ** Math.floor(Math.log10(max));
+  const top = Math.ceil(max / step) * step;
+  const left = 60;
+  const bottom = height - 30;
+  const plotHeight = bottom - 14;
+  const right = width - 12;
+  const x = i => left + (right-left) * i / Math.max(1,trendPoints.length-1);
+  const y = value => bottom - value / top * plotHeight;
+  ctx.font = '12px system-ui';
+  ctx.lineWidth = 1;
+  ctx.textAlign = 'right';
+  for (let index=0; index<=4; index+=1) {
+    const value = top * index / 4;
+    ctx.fillStyle = '#4d6268';
+    ctx.fillText(number.format(value),left-7,y(value)+4);
+    ctx.strokeStyle = '#d7e1e0';
+    ctx.beginPath();
+    ctx.moveTo(left,y(value));
+    ctx.lineTo(right,y(value));
+    ctx.stroke();
+  }
+  ctx.strokeStyle = '#176660';
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  trendPoints.forEach(([,value],index) => {
+    if (index===0) ctx.moveTo(x(index),y(value));
+    else ctx.lineTo(x(index),y(value));
+  });
+  ctx.stroke();
+  const last = trendPoints.length-1;
+  ctx.beginPath();
+  ctx.fillStyle = '#176660';
+  ctx.arc(x(last),y(trendPoints[last][1]),3.5,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle = '#4d6268';
+  ctx.textAlign = 'left';
+  ctx.fillText(labelMonth(trendPoints[0][0]),left,height-8);
+  if (last>0) {
+    ctx.textAlign = 'right';
+    ctx.fillText(labelMonth(trendPoints[last][0]),right,height-8);
+  }
+}
+
+function render() {
+  const chosen = monthFilter.value;
+  const care = careFilter.value;
+  const prior = String(Number(chosen.slice(0,4))-1) + chosen.slice(4);
+  const scoped = data.filter(row => !care || row.care===care);
+  const selection = scoped.filter(row => row.month===chosen);
+  const current = sum(selection);
+  const previous = sum(scoped.filter(row => row.month===prior));
+  document.querySelector('#current-label').textContent = labelMonth(chosen);
+  document.querySelector('#previous-label').textContent = labelMonth(prior);
+  document.querySelector('#current').textContent = number.format(current);
+  document.querySelector('#previous').textContent = months.includes(prior) ? number.format(previous) : '—';
+  document.querySelector('#change').textContent = previous ? pct.format((current - previous)/previous) : '—';
+  trendPoints = months.filter(value => value<=chosen).map(value => [value,sum(scoped.filter(row => row.month===value))]);
+  const table = document.querySelector('#trend-rows');
+  table.replaceChildren();
+  for (const [value,total] of [...trendPoints].reverse()) {
+    const row = table.insertRow();
+    row.insertCell().textContent = labelMonth(value);
+    row.insertCell().textContent = number.format(total);
+  }
+  drawTrend();
+  const breakdown = data.filter(row => row.month===chosen);
+  bars('care-bars',breakdown.map(row => [row.care,row.total]).sort((a,b) => b[1]-a[1]));
+  const bands = ['0–3 months','3–6 months','6–9 months','9–12 months','12–15 months','15–18 months','18+ months','Unspecified'];
+  bars('band-bars',bands.map((label,i) => [label,selection.reduce((n,row) => n+row.bands[i],0)]));
+}
+
+monthFilter.addEventListener('change',render);
+careFilter.addEventListener('change',render);
+window.addEventListener('resize',drawTrend);
+document.querySelector('#reset').addEventListener('click',() => {
+  monthFilter.value = months.at(-1);
+  careFilter.value = '';
+  render();
+});
+render();
+</script>
+</body>
+</html>
